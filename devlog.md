@@ -23,3 +23,31 @@ My overall plan is 5 sessions:
 My plan for this session is to write project3.py with the constants, the byte helpers, the header and node classes that pack and unpack a 512-byte block, block read and write functions, a check that a file is a valid index, and the create command.
 
 The goal is that create makes a 512-byte file with the right header, refuses to overwrite an existing file, and a node packs to 512 bytes and unpacks back to the same values.
+
+# 12-05-2026 2:06pm
+Coding Session starts:
+The code I am doing for this session is the storage layer of project3.py. It is the part that turns a header or a node into exactly 512 bytes and back, reads and writes blocks by id, and opens and creates index files.
+
+- I put the sizes in constants (BLOCK_SIZE 512, MIN_DEGREE 10, MAX_KEYS 19, MAX_CHILDREN 20) and calculated MAX_KEYS and MAX_CHILDREN from MIN_DEGREE, so the 2t-1 and 2t rules from the B-tree definition are in the code and not just hardcoded numbers.
+
+- to_bytes and from_bytes wrap n.to_bytes(8, "big") and int.from_bytes(b, "big"). Big-endian means the most significant byte comes first, so the number 1 is stored as seven 0x00 bytes and then 0x01. Having one helper for each direction means the format is written once, the same way the say() helper in Project 2 held the print format in one place.
+
+- The header is magic (8 bytes) + root id (8) + next block id (8) = 24 bytes, and pack() pads it with zeros to 512 with ljust, because the spec says the rest of block 0 is unused but the block must still be full size.
+
+- The node layout is 3 numbers (block id, parent id, key count) + 19 keys + 19 values + 20 children = 61 numbers = 488 bytes, padded to 512. unpack() reads the fields at the same offsets in the same order as pack() writes them. If the two orders ever differ, every field after the mistake is wrong, which is why I tested them together.
+
+- Keys and values are stored in two separate arrays, not as pairs, because the spec puts all 19 keys first and then all 19 values. The key at index i goes with the value at index i.
+
+- A new node has all children set to 0. Since block 0 is the header, 0 can never be a real node, so is_leaf() only has to check whether the first child is 0.
+
+- read_block and write_block seek to block_id * 512. This is the whole idea of block storage, a block id is an address, and the byte offset is just the id times the block size, so the program can jump straight to any node without reading the ones before it. read_block also checks that it got a full 512 bytes, so a cut-off file gives an error instead of a crash later.
+
+- read_node checks that the block id stored inside the node matches the id it was read from and that the key count is at most 19. That catches reading the wrong block or a corrupted file.
+
+- open_index checks that the file exists, that the first 8 bytes are the magic number, and that the file size equals next_block_id * 512. New nodes are always appended at the end, so the file size and the next block id should always agree.
+
+- create refuses if the file already exists, because the spec says it should fail instead of overwriting. I open the file with mode "xb", which only creates a new file. That way even if a file appeared between the check and the open, it would not be overwritten.
+
+- main() uses a dictionary from command names to functions, so adding a command in later sessions is one line. An unknown command or missing arguments prints an error to stderr and exits with code 1.
+
+The concepts I was aware of here are fixed-size blocks addressed by id, serializing a structure to bytes in an exact layout, big-endian byte order, and why 0 can mean "none" when block 0 is reserved.
