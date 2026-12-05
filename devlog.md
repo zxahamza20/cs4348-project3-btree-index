@@ -51,3 +51,27 @@ The code I am doing for this session is the storage layer of project3.py. It is 
 - main() uses a dictionary from command names to functions, so adding a command in later sessions is one line. An unknown command or missing arguments prints an error to stderr and exits with code 1.
 
 The concepts I was aware of here are fixed-size blocks addressed by id, serializing a structure to bytes in an exact layout, big-endian byte order, and why 0 can mean "none" when block 0 is reserved.
+
+# 12-05-2026 3:15pm
+End entry:
+I tested the file as of now by doing:
+
+python3 project3.py create test.idx
+ls -l test.idx
+xxd test.idx | head -2
+python3 project3.py create test.idx
+
+This showed me that the file was 512 bytes, and the dump started with:
+00000000: 3433 3438 5052 4a33 0000 0000 0000 0000  4348PRJ3........
+00000010: 0000 0000 0000 0001 0000 0000 0000 0000  ................
+
+That is the magic number, then the root id 0 (the tree is empty), then the next block id 1, all as 8-byte big-endian. The second create printed "Error: file 'test.idx' already exists" and left the file alone.
+
+I also tested the node format by packing a node with block id 3, parent 1, two keys (15 and 20), two values (100 and 200) and child 7 at index 2, then unpacking it. The packed data was 512 bytes and every field came back the same. I also tested the errors: a text file named bad.idx was rejected as not a valid index file, a missing file gave a "does not exist" error, and no command, an unknown command, and create with no file name each gave an error with exit code 1.
+
+I did not run into any real problems this session.
+
+What this shows about file storage is that a file is just a long array of bytes, and the program puts structure on it. Splitting it into 512-byte blocks and numbering them makes a block id work like a pointer, except it points into the file instead of into memory. The B-tree will link its nodes with these block ids the same way an in-memory tree links nodes with references.
+
+Next session: 
+I will add search and insert. Search starts at the root block and follows child ids down until it finds the key or reaches a leaf. For insert, I will only handle a root that is a leaf and not full, since splitting is session 3. I need to keep keys sorted inside a node by shifting the keys and values to the right, and decide what insert does with a duplicate key.
