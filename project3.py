@@ -127,6 +127,71 @@ def open_index(path):
     return f, header
 
 
+# ---------- argument checking ----------
+
+def parse_uint(text, what):
+    # the spec wants unsigned integers, so only plain digits that fit in 8 bytes
+    if not (text.isascii() and text.isdigit()) or int(text) >= 2 ** 64:
+        error("%s '%s' is not an unsigned integer" % (what, text))
+    return int(text)
+
+
+# ---------- search ----------
+
+def search(f, root_id, key):
+    # walks from the root down, keeping only the current node in memory.
+    # returns the value for key, or None if the key is not in the tree
+    block_id = root_id
+    while block_id != 0:
+        node = read_node(f, block_id)
+        i = 0
+        while i < node.num_keys and key > node.keys[i]:
+            i += 1
+        if i < node.num_keys and node.keys[i] == key:
+            return node.values[i]
+        block_id = node.children[i]    # 0 for a leaf, which ends the loop
+    return None
+
+
+# ---------- insert ----------
+
+def insert_in_leaf(node, key, value):
+    # puts key/value into a leaf that is not full, keeping the keys sorted
+    i = node.num_keys - 1
+    while i >= 0 and node.keys[i] > key:
+        node.keys[i + 1] = node.keys[i]
+        node.values[i + 1] = node.values[i]
+        i -= 1
+    node.keys[i + 1] = key
+    node.values[i + 1] = value
+    node.num_keys += 1
+
+
+def insert_pair(f, header, key, value):
+    # returns False (and changes nothing) if the key is already in the tree
+    if search(f, header.root_id, key) is not None:
+        return False
+
+    if header.root_id == 0:
+        # empty tree: the new root goes at the end of the file
+        root = Node(header.next_block_id)
+        insert_in_leaf(root, key, value)
+        write_node(f, root)
+        header.root_id = root.block_id
+        header.next_block_id += 1
+        write_header(f, header)
+        return True
+
+    root = read_node(f, header.root_id)
+    if not root.is_leaf():
+        error("inserting into a tree with more than one node is not supported yet")
+    if root.num_keys == MAX_KEYS:
+        error("the root is full and splitting is not supported yet")
+    insert_in_leaf(root, key, value)
+    write_node(f, root)
+    return True
+
+
 # ---------- commands ----------
 
 def cmd_create(args):
@@ -140,8 +205,37 @@ def cmd_create(args):
         write_header(f, Header())
 
 
+def cmd_insert(args):
+    if len(args) != 3:
+        error("usage: insert <index file> <key> <value>")
+    f, header = open_index(args[0])
+    try:
+        key = parse_uint(args[1], "key")
+        value = parse_uint(args[2], "value")
+        if not insert_pair(f, header, key, value):
+            error("key %d is already in the index" % key)
+    finally:
+        f.close()
+
+
+def cmd_search(args):
+    if len(args) != 2:
+        error("usage: search <index file> <key>")
+    f, header = open_index(args[0])
+    try:
+        key = parse_uint(args[1], "key")
+        value = search(f, header.root_id, key)
+    finally:
+        f.close()
+    if value is None:
+        error("key %d not found" % key)
+    print("%d,%d" % (key, value))
+
+
 COMMANDS = {
     "create": cmd_create,
+    "insert": cmd_insert,
+    "search": cmd_search,
 }
 
 
