@@ -92,3 +92,29 @@ The spec does not say what to do with a duplicate key. Allowing it would make se
 My plan for this session is to add parse_uint (the spec wants unsigned integers), search, insert_in_leaf, insert_pair, and the insert and search commands to project3.py.
 
 The goal is that inserted keys come back from search with the right values, the keys are sorted inside the node no matter what order they went in, a duplicate leaves the file unchanged, and bad input gives an error.
+
+# 12-06-2026 2:26pm
+Coding Session starts:
+The code I am doing for this session is search and insert for a tree that is just one leaf. In project3.py this is search(), insert_in_leaf(), insert_pair(), parse_uint(), and the cmd_insert and cmd_search commands.
+
+- search() is a loop and not a recursive function. It holds only the current node and follows child ids down, so memory use does not grow with the depth of the tree. The spec says there can never be more than 3 nodes in memory, and this one only ever has one, so the loop already meets that limit before I need it. When a node is found, only the value is returned, not the node, so no node outlives the function.
+
+- Inside a node, the search stops at the first key that is greater than or equal to the target. i is then both "where the key is" (if equal) and "which child to follow" (if not), because child i covers the keys smaller than key i. I did not need a separate case for leaves, since a leaf's child ids are all 0 and the loop ends when the child id is 0.
+
+- insert_in_leaf() starts at the end of the node and moves every key and value that is larger than the new one one place to the right, then writes the new pair into the gap. The key and value arrays always move together, because key i belongs to value i. It only works on leaves, because moving keys without moving child pointers would break an internal node. Session 3 uses it for the leaf at the bottom of a descent.
+
+- insert_pair() first calls search(). If the key is there it returns False and writes nothing, so a rejected insert cannot change the file. I chose that over checking on the way down because when splitting arrives, the descent will split full nodes before reaching the leaf, and a split can't be undone.
+
+- For an empty tree, the new root is Node(header.next_block_id), which is block 1 for a fresh file. The order of the writes is node first, then header. The node write extends the file by 512 bytes and the header write says the new block exists, and open_index() checks that the two agree.
+
+- For a root that is a leaf, the node is read, changed, and written back to the same block. The block id does not change, so the header does not need a rewrite.
+
+- Two error() calls in insert_pair are temporary: a full root and a root that is not a leaf. They stop the program with a message instead of corrupting the tree. Session 3 replaces both with splitting.
+
+- parse_uint() only accepts text that is ASCII digits and less than 2**64. I did not just use int(), because int("-5") and int(" 7") and int("1_000") all work in Python, and a negative number would crash to_bytes with a confusing message later. Checking first gives a clear error before the file is touched.
+
+- cmd_insert and cmd_search check the file first (open_index) and then the numbers, which is the order the spec lists the errors. They close the file in a finally block so an error does not leave it open.
+
+- search prints key,value (15,100), the same format extract will write. A key that is not found prints an error and exits with code 1.
+
+The concepts I was aware of here are a block id as a pointer, 0 as the "none" pointer, a loop that keeps memory constant by holding one node at a time, keeping an array sorted by shifting, and an operation that must not change the file when it fails.
