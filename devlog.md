@@ -118,3 +118,28 @@ The code I am doing for this session is search and insert for a tree that is jus
 - search prints key,value (15,100), the same format extract will write. A key that is not found prints an error and exits with code 1.
 
 The concepts I was aware of here are a block id as a pointer, 0 as the "none" pointer, a loop that keeps memory constant by holding one node at a time, keeping an array sorted by shifting, and an operation that must not change the file when it fails.
+
+# 12-06-2026 4:11pm
+End entry:
+Search and insert work for a tree with one node. I tested with:
+python3 project3.py create t.idx
+python3 project3.py search t.idx 15
+python3 project3.py insert t.idx 15 100
+python3 project3.py insert t.idx 10 50
+python3 project3.py insert t.idx 20 200
+python3 project3.py insert t.idx 5 1
+ls -l t.idx
+xxd t.idx | head -2
+
+The first search on the empty tree gave "key 15 not found" with exit code 1. After the four inserts the file was 1024 bytes (the header plus one node), and the header showed root id 1 and next block id 2. Reading block 1 back showed keys [5, 10, 15, 20] with values [1, 50, 100, 200], so the keys were sorted even though I inserted them as 15, 10, 20, 5. Searching for 5, 10, 15 and 20 printed the right pairs, and searching for 7 gave an error.
+
+For the duplicate case I took an md5sum of t.idx, ran insert t.idx 15 999, and took the md5sum again. The command gave "key 15 is already in the index" and the checksums were identical, so the file was not touched. I also filled a new file with 19 keys in a scrambled order (19 3 11 7 1 ...). The node had 19 keys, they were sorted, and every value matched its key. Then I tried a 20th key and got the temporary "root is full" error with the file unchanged, which is where Session 3 will pick up. A key of 18446744073709551615 (the largest 8-byte value) went in and came back correctly.
+
+For bad input I tried a non-number (abc), a negative number (-5), a number one too large for 8 bytes (2^64), a missing value, no key for search, a missing file, and a text file used as an index. Each gave an error with exit code 1, and the text file was not changed.
+
+I did not run into any bugs this session. The one thing I caught while writing it was that int() is too forgiving for the unsigned numbers the spec asks for, which is why parse_uint exists.
+
+What this shows about the B-tree is that searching is only a path from the root to one node, so the cost is the height of the tree and not the number of keys. It also showed me that keeping a node sorted is what makes that path work, because child i is only the right place to look if the keys around it are in order.
+
+Next session:
+I will add splitting, which is the main part of the B-tree. When a node has all 19 keys, it has to be split around its middle key, and that key moves up into the parent. I need to work out how to do this while holding at most 3 nodes (parent, full child, new sibling), and how to fix the parent field of the children that move to the new sibling, since each one is a separate block that has to be read, changed and written back one at a time.
