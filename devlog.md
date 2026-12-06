@@ -75,3 +75,20 @@ What this shows about file storage is that a file is just a long array of bytes,
 
 Next session: 
 I will add search and insert. Search starts at the root block and follows child ids down until it finds the key or reaches a leaf. For insert, I will only handle a root that is a leaf and not full, since splitting is session 3. I need to keep keys sorted inside a node by shifting the keys and values to the right, and decide what insert does with a duplicate key.
+
+# 12-06-2026 1:55pm
+Session 2:
+Start Entry:
+
+Thoughts since last session in ():
+(Session 1 gave me the storage layer, so I can pack a header and a node into exactly 512 bytes, read and write blocks by id, and create an empty index file. This session is the first time the tree is actually used, so it adds search and insert. After re-reading the spec I confirmed that Session 1's layout matches it field for field.)
+
+Search is the simpler of the two. It starts at the root block and, in each node, finds the first key that is not smaller than the one I am looking for. If it is equal, the search is done. Otherwise the child pointer at that same index is the subtree that holds keys between the two neighbours, so I follow it. A leaf has all child pointers at 0, and 0 means "none", so the walk ends there and the key is not in the tree. This is why the tree being shallow matters: with 19 keys per node, one block read rules out a lot of keys, so even a big tree needs only a few reads.
+
+For insert I will only handle two cases this session, an empty tree (create the root at the next free block and put its id in the header) and a root that is a leaf and not full (insert in sorted order by shifting larger keys right). Splitting is Session 3. The risk I see is the header and the file getting out of sync. When a new node is added, both the node and the header's next block id have to be written, or the file size will not match what the header says.
+
+The spec does not say what to do with a duplicate key. Allowing it would make search ambiguous, so I decided to reject it with an error and leave the file unchanged. I plan to do this by searching before inserting. That costs a few extra reads, but it means that when I add splitting, a rejected insert cannot have already split nodes in the file.
+
+My plan for this session is to add parse_uint (the spec wants unsigned integers), search, insert_in_leaf, insert_pair, and the insert and search commands to project3.py.
+
+The goal is that inserted keys come back from search with the right values, the keys are sorted inside the node no matter what order they went in, a duplicate leaves the file unchanged, and bad input gives an error.
