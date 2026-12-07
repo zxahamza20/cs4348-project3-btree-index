@@ -73,7 +73,7 @@ I did not run into any real problems this session.
 
 What this shows about file storage is that a file is just a long array of bytes, and the program puts structure on it. Splitting it into 512-byte blocks and numbering them makes a block id work like a pointer, except it points into the file instead of into memory. The B-tree will link its nodes with these block ids the same way an in-memory tree links nodes with references.
 
-Next session: 
+Next session:
 I will add search and insert. Search starts at the root block and follows child ids down until it finds the key or reaches a leaf. For insert, I will only handle a root that is a leaf and not full, since splitting is session 3. I need to keep keys sorted inside a node by shifting the keys and values to the right, and decide what insert does with a duplicate key.
 
 # 12-06-2026 1:55pm
@@ -191,3 +191,21 @@ The code I am doing for this session is splitting in project3.py. It is split_ch
 - The loop ends at a leaf that is not full, because it was checked on the way in, so insert_in_leaf from Session 2 can finish without further splitting.
 
 The concepts I was aware of here are proactive (top-down) splitting, why the tree grows at the root and not at the leaves, the B-tree minimum and maximum fill (9 to 19 keys), pointer fix-ups on disk, and keeping the memory limit by controlling which variables are alive.
+
+# 12-07-2026 4:49pm
+End entry:
+Splitting works. First I tested it with real commands, one process per insert:
+python3 project3.py create cli.idx
+for k in $(seq 1 19); do python3 project3.py insert cli.idx $k $((k*10)); done
+python3 project3.py insert cli.idx 20 200
+
+Before the 20th insert the file was 1024 bytes (header and one node), and after it was 2048 bytes (the header and three nodes). The header showed root id 2 and next block id 4. I read the three blocks back: block 1 had keys 1 to 9 and parent 2, block 2 was the new root with the single key 10 and children [1, 3], and block 3 had keys 11 to 20 and parent 2. This is exactly what I expected: the full root split before the insert, key 10 (the middle) went up, and the new key 20 went into the right half. Searching for 1, 10, 11 and 20 gave the right pairs. A duplicate insert of key 10 gave an error and the md5sum of the file was the same before and after. I then added keys 21 to 60, one process per key, and the file had 7 blocks: the root had 5 keys (10, 20, 30, 40, 50) with 6 children, and every leaf had a parent pointing to block 2.
+
+Then I wrote a separate checker script for much bigger tests. It inserts many keys and then walks the whole tree to verify. Keys sorted inside each node, every key inside the range given by its parent, all leaves at the same depth, every non-root node holds at least 9 keys, parent fields correct, every block reachable exactly once, unused slots zeroed, the file size equal to next block id times 512, and the contents equal to the sorted input. It passed for 19 keys (still one node), 20 keys, 300 ascending keys (3 levels), 5000 ascending keys (4 levels, 554 nodes), 3000 descending keys, three random sets of 4000 keys, and 3000 huge keys up to nearly 2^64. Duplicates were rejected in all of them. The checker also counted live Node objects while the inserts ran, and the most it ever saw at once was 3.
+
+I did have one false alarm. My first run reported a peak of 4 nodes at 5000 keys. That was my checker, not the program. It walks the tree recursively and holds one node per level, so at height 4 it held 4. I moved the measurement to before the checker runs, and the peak was 3. To make sure the counter could actually catch a violation, I removed the del x, c line from a copy of the program and ran it again. The test failed with a peak above 3, so the counter does detect it, and the dels are what keep the program at 3.
+
+What this shows about the B-tree is that the tree stays balanced without ever being rebalanced from the top, it only splits when a node is full, and the only thing that makes it taller is the root splitting. The height was 4 for 5000 keys, so a search is at most 4 block reads. It also showed me that the memory limit shapes the code: the straightforward way to fix the parent pointers would keep 4 nodes, so the code has to write things out and let go first.
+
+Next session:
+I will add print, load and extract, plus the rest of the error handling. The tricky part is the in-order traversal. A normal recursive traversal keeps every ancestor loaded, which breaks the 3-node limit, so I will keep a stack of block ids and re-read a node when I come back to it. For load I need to decide what to do with bad lines in the CSV, and extract must refuse to overwrite an existing file.
