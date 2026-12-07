@@ -167,6 +167,29 @@ def insert_in_leaf(node, key, value):
     node.num_keys += 1
 
 
+def split_child(f, header, parent, i, child):
+    t = MIN_DEGREE
+
+    sibling = Node(header.next_block_id, parent.block_id)
+    header.next_block_id += 1
+
+    median_key = child.keys[t - 1]
+    median_value = child.values[t - 1]
+    for j in range(t - 1):
+        sibling.keys[j] = child.keys[j + t]
+        sibling.values[j] = child.values[j + t]
+
+    for j in range(t):
+        sibling.children[j] = child.children[j + t]
+        child.children[j + t] = 0
+
+    for j in range(t - 1, MAX_KEYS):
+        child.keys[j] = 0
+        child.values[j] = 0
+    child.num_keys = t - 1
+    sibling.num_keys = t - 1
+
+
 def insert_pair(f, header, key, value):
     # returns False (and changes nothing) if the key is already in the tree
     if search(f, header.root_id, key) is not None:

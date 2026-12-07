@@ -161,3 +161,15 @@ The risks I see are an off-by-one in shifting the parent's keys and children (th
 My plan for this session is to write split_child, adopt_children, and a new insert_pair that splits the root if needed and splits full children on the way down.
 
 The goal is that inserting any number of keys in any order keeps the tree valid (sorted, all leaves at the same depth, correct parent pointers, nodes at least 9 keys full) and that the program never has more than 3 nodes in memory.
+
+# 12-07-2026 2:58pm
+Coding Session starts:
+The code I am doing for this session is splitting in project3.py. It is split_child(), adopt_children() and a rewritten insert_pair(). The same explanations are written as comments above each part of the code.
+
+- split_child() splits one full child of a parent that is not full. The child keeps its first 9 keys, the middle key moves up into the parent, and a new sibling gets the last 9. The parent, the child and the sibling are the 3 nodes in memory, which is exactly the limit from the spec, so the function never loads anything else.
+
+- The sibling goes at the end of the file, so it takes header.next_block_id and the header's counter moves forward by one. Its parent is the same as the child's parent.
+
+- The middle pair is read before anything moves, because it goes into the parent and not into either half. An internal node also gives its upper 10 child pointers to the sibling, and a leaf has none to give, so the same code splits both.
+
+- The child's given-away keys are zeroed. The key count is what really matters, but a clean block is easier to read in a hex dump and easier to check in a test.
