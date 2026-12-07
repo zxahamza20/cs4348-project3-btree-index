@@ -143,3 +143,21 @@ What this shows about the B-tree is that searching is only a path from the root 
 
 Next session:
 I will add splitting, which is the main part of the B-tree. When a node has all 19 keys, it has to be split around its middle key, and that key moves up into the parent. I need to work out how to do this while holding at most 3 nodes (parent, full child, new sibling), and how to fix the parent field of the children that move to the new sibling, since each one is a separate block that has to be read, changed and written back one at a time.
+
+# 12-07-2026 2:26pm
+Session 3:
+Start Entry:
+Thoughts since last session in ():
+(Session 2 gave me search and insert for a tree that is a single leaf. The problem is that a leaf can only hold 19 keys, and the 20th insert currently just stops with an error. This session replaces that error with splitting, which is the part that makes the structure a B-tree: it is what keeps every leaf at the same depth and every node at least about half full.)
+
+My understanding of a split is that a full node with 19 keys is cut in three: the first 9 keys stay, the middle key (index 9) moves up into the parent, and the last 9 keys go to a new node. The parent gets one more key and one more child pointer, so the parent has to have room, which is the reason for the usual rule of splitting full nodes on the way down (before stepping into them) and not on the way back up. If I split on the way down, the parent of whatever I am about to split always has room, so I never have to go back up. That matters here because going back up would mean keeping the whole path from the root in memory, and the spec says no more than 3 nodes at a time.
+
+A split touches exactly 3 nodes: the parent, the full child and the new sibling, which fits the limit exactly. The trouble is the sibling's children. When an internal node splits, half of its children move to the sibling, and each of those children has a parent field that still names the old node. Each one is a separate block, and loading one while holding the parent, the child and the sibling would be a 4th node. So I have to write the three nodes out, drop them, and only then fix the moved children one at a time.
+
+The root is a special case because it has no parent to split from. When the root is full, I make a new empty root above it and split the old root as its child. That is the only way the tree gets taller, and it grows at the top, so all leaves stay at the same depth.
+
+The risks I see are an off-by-one in shifting the parent's keys and children (the child pointers have one more slot than the keys), forgetting to update a parent field so a node points at the wrong parent, and secretly holding 4 nodes.
+
+My plan for this session is to write split_child, adopt_children, and a new insert_pair that splits the root if needed and splits full children on the way down.
+
+The goal is that inserting any number of keys in any order keeps the tree valid (sorted, all leaves at the same depth, correct parent pointers, nodes at least 9 keys full) and that the program never has more than 3 nodes in memory.
