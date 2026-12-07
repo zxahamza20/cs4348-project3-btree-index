@@ -183,3 +183,11 @@ The code I am doing for this session is splitting in project3.py. It is split_ch
 - insert_pair does the search first. If the key exists it returns False before anything is written. With splitting on the way down, a split can't be undone, so the duplicate check has to come before any of them.
 
 - A full root is handled before the loop. A new root is made above it, the old root's parent field points to the new root, and the old root is split as the new root's child. Then I del new_root and x on purpose, because Python only frees an object when nothing refers to it, and then fix the moved children.
+
+- The loop keeps x as the current node and it is never full. It finds child i the same way search does, reads it, and if it is full splits it first. After the split the median is x.keys[i], so a key bigger than that goes to the sibling and a smaller key stays in the child. It can't be equal, because duplicates were rejected at the top.
+
+- In the branch where nothing splits, x = c drops the old x, so the loop holds at most 2 nodes. In the split branch the del x, c leaves 0 nodes before adopt_children and then 1 afterward.
+
+- The loop ends at a leaf that is not full, because it was checked on the way in, so insert_in_leaf from Session 2 can finish without further splitting.
+
+The concepts I was aware of here are proactive (top-down) splitting, why the tree grows at the root and not at the leaves, the B-tree minimum and maximum fill (9 to 19 keys), pointer fix-ups on disk, and keeping the memory limit by controlling which variables are alive.

@@ -247,9 +247,19 @@ def insert_pair(f, header, key, value):
         i = 0
         while i < x.num_keys and key > x.keys[i]:
             i += 1
-        x = read_node(f, x.children[i])
-        if x.num_keys == MAX_KEYS:
-            error("splitting a full non-root node is not supported yet")
+        c = read_node(f, x.children[i])
+        if c.num_keys == MAX_KEYS:
+            sibling_id, moved = split_child(f, header, x, i, c)
+            if key > x.keys[i]:
+                next_id = sibling_id
+            else:
+                next_id = c.block_id
+            del x, c
+            adopt_children(f, sibling_id, moved)
+            x = read_node(f, next_id)
+        else:
+            x = c
+            del c
 
     insert_in_leaf(x, key, value)
     write_node(f, x)
