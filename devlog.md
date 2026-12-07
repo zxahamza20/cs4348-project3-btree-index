@@ -173,3 +173,13 @@ The code I am doing for this session is splitting in project3.py. It is split_ch
 - The middle pair is read before anything moves, because it goes into the parent and not into either half. An internal node also gives its upper 10 child pointers to the sibling, and a leaf has none to give, so the same code splits both.
 
 - The child's given-away keys are zeroed. The key count is what really matters, but a clean block is easier to read in a hex dump and easier to check in a test.
+
+- Making room in the parent is the most careful part. Keys from index i shift right by one, and child pointers from i+1 shift right by one. A parent with n keys has n+1 children, so the two loops end at different places. Then the median goes in at key i and the sibling at child i+1, right after the child it was split from.
+
+- The nodes are written child, parent, sibling, then header. The new root of a root split has a lower block id than its sibling, so with this order the file only ever grows from its current end.
+
+- The sibling's children still name the old child as their parent, and I can't fix that inside split_child because loading one would make 4 nodes. So split_child returns the list of moved child ids, the caller drops its nodes, and adopt_children reads, changes and writes each one by itself.
+
+- insert_pair does the search first. If the key exists it returns False before anything is written. With splitting on the way down, a split can't be undone, so the duplicate check has to come before any of them.
+
+- A full root is handled before the loop. A new root is made above it, the old root's parent field points to the new root, and the old root is split as the new root's child. Then I del new_root and x on purpose, because Python only frees an object when nothing refers to it, and then fix the moved children.

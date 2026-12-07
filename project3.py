@@ -189,6 +189,32 @@ def split_child(f, header, parent, i, child):
     child.num_keys = t - 1
     sibling.num_keys = t - 1
 
+    for j in range(parent.num_keys, i, -1):
+        parent.keys[j] = parent.keys[j - 1]
+        parent.values[j] = parent.values[j - 1]
+    for j in range(parent.num_keys + 1, i + 1, -1):
+        parent.children[j] = parent.children[j - 1]
+    parent.keys[i] = median_key
+    parent.values[i] = median_value
+    parent.children[i + 1] = sibling.block_id
+    parent.num_keys += 1
+
+    write_node(f, child)
+    write_node(f, parent)
+    write_node(f, sibling)
+    write_header(f, header)
+
+    moved = [c for c in sibling.children if c != 0]
+    return sibling.block_id, moved
+
+
+def adopt_children(f, parent_id, child_ids):
+    for block_id in child_ids:
+        node = read_node(f, block_id)
+        node.parent_id = parent_id
+        write_node(f, node)
+        del node
+
 
 def insert_pair(f, header, key, value):
     # returns False (and changes nothing) if the key is already in the tree
@@ -205,13 +231,28 @@ def insert_pair(f, header, key, value):
         write_header(f, header)
         return True
 
-    root = read_node(f, header.root_id)
-    if not root.is_leaf():
-        error("inserting into a tree with more than one node is not supported yet")
-    if root.num_keys == MAX_KEYS:
-        error("the root is full and splitting is not supported yet")
-    insert_in_leaf(root, key, value)
-    write_node(f, root)
+    x = read_node(f, header.root_id)
+    if x.num_keys == MAX_KEYS:
+        new_root = Node(header.next_block_id)
+        header.next_block_id += 1
+        header.root_id = new_root.block_id
+        new_root.children[0] = x.block_id
+        x.parent_id = new_root.block_id
+        sibling_id, moved = split_child(f, header, new_root, 0, x)
+        del new_root, x
+        adopt_children(f, sibling_id, moved)
+        x = read_node(f, header.root_id)
+
+    while not x.is_leaf():
+        i = 0
+        while i < x.num_keys and key > x.keys[i]:
+            i += 1
+        x = read_node(f, x.children[i])
+        if x.num_keys == MAX_KEYS:
+            error("splitting a full non-root node is not supported yet")
+
+    insert_in_leaf(x, key, value)
+    write_node(f, x)
     return True
 
 
