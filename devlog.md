@@ -257,3 +257,28 @@ The code I am doing for this session is the traversal, the csv reader, the three
 - BrokenPipeError is a special case in main(). With "print index | head" the reader closes the pipe early, which is not a mistake, so it exits quietly. stdout is pointed at /dev/null first, because Python would print another error when it flushes at exit.
 
 The concepts I was aware of here are in-order traversal without recursion, using an explicit stack of ids instead of the call stack, generators for streaming data, validating all input before changing anything, and creating a file only if it does not exist.
+
+# 12-07-2026 1:58am
+End entry:
+All three commands work. I tested with a small csv that had a blank line, spaces around a pair and a Windows line ending:
+python3 project3.py create a.idx
+python3 project3.py load a.idx a.csv
+python3 project3.py print a.idx
+python3 project3.py extract a.idx out.csv
+python3 project3.py extract a.idx out.csv
+
+Print gave 5,1 / 10,50 / 15,100 / 20,200 in order, even though the csv had them as 15, 10, 20, 5. The first extract wrote the same four lines. The second extract printed "file 'out.csv' already exists" with exit code 1, and the md5sum of out.csv was identical before and after. For a round trip I created a new index b.idx, loaded out.csv into it, extracted it, and cmp showed the two csv files were identical. Print on a new empty index printed nothing and exited 0.
+
+For bad csv files I made five, a letter as a key, a line with only one field, a line with three fields, a negative value, and a file with invalid bytes. Each gave an error that names the line and file (for example "line 3 of 'bad1.csv': key 'x' is not an unsigned integer") with exit code 1. The md5sum of the index was the same before and after all five, so nothing was inserted, even for bad1.csv where lines 1 and 2 were fine. A csv with duplicates (key 10 which was already there and key 30 twice) printed two warnings, inserted key 30 once, and exited 0.
+
+For other errors I tried a missing csv, a missing index, a text file used as an index (for print, extract and load, and the extract left no output file behind), the wrong number of arguments for each command, an uppercase command, a folder used as an index and as a csv, an output file in a folder that does not exist, and create in a folder that does not exist. Each gave one "Error:" line and exit code 1, and none gave a traceback.
+
+For a bigger test I generated 3000 random pairs and loaded them (0.2 seconds). The output of print was byte for byte the same as the csv sorted numerically, and extract matched print. I also reran the Session 3 checker with a walk test added to it. For every tree from 19 to 5000 keys, up to 4 levels, walk_pairs returned exactly the sorted pairs, and the most nodes alive at once was 2 during the walk and 3 during inserts.
+
+The problem I ran into was with the pipe:
+"print big.idx | head -2" showed the first two lines and then "Error: file error: Broken pipe", because head closes the pipe early and my new catch-all treated that as a mistake. I added a separate case for BrokenPipeError that exits quietly, and pointed stdout at /dev/null so Python does not complain again when it flushes. I also noticed my csv errors named the file for some mistakes and not for others, so I made them all say the line and the file.
+
+What this shows about the B-tree is that the sorted order comes for free from the structure. The traversal only has to follow the pattern child, key, child, key, child, and the output is already sorted with no sorting step. It also showed me how much the 3-node limit changes ordinary code: even something as simple as an in-order walk has to be written with an explicit stack of block ids, which is how real database code works when it can't load the tree.
+
+Next session:
+This will be the last one. I will run the grader's testing.sh against the reference implementation, load big random sets and compare print with the sorted input, write the README (how to run it, the commands, the file format, and the 3-node limit), and get git status clean. I also want to double check the places where the spec is silent (what print and search print, and what a duplicate does) against what the reference does.
