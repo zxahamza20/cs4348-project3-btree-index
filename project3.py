@@ -131,9 +131,10 @@ def open_index(path):
 
 def parse_uint(text, what):
     # the spec wants unsigned integers, so only plain digits that fit in 8 bytes
-    if not (text.isascii() and text.isdigit()) or int(text) >= 2 ** 64:
+    digits = text.lstrip("0") or "0"
+    if not (text.isascii() and text.isdigit()) or len(digits) > 20 or int(digits) >= 2 ** 64:
         error("%s '%s' is not an unsigned integer" % (what, text))
-    return int(text)
+    return int(digits)
 
 
 # ---------- search ----------
@@ -287,6 +288,27 @@ def walk_pairs(f, root_id):
         del node
 
 
+def read_csv_pairs(path):
+    if not os.path.isfile(path):
+        error("csv file '%s' does not exist" % path)
+    pairs = []
+    try:
+        with open(path, "r", encoding="utf-8") as csv:
+            for n, line in enumerate(csv, 1):
+                line = line.strip()
+                if line == "":
+                    continue
+                parts = line.split(",")
+                if len(parts) != 2:
+                    error("line %d of '%s' is not a key,value pair" % (n, path))
+                key = parse_uint(parts[0].strip(), "line %d of '%s': key" % (n, path))
+                value = parse_uint(parts[1].strip(), "line %d of '%s': value" % (n, path))
+                pairs.append((n, key, value))
+    except UnicodeDecodeError:
+        error("csv file '%s' is not a text file" % path)
+    return pairs
+
+
 # ---------- commands ----------
 
 def cmd_create(args):
@@ -327,10 +349,50 @@ def cmd_search(args):
     print("%d,%d" % (key, value))
 
 
+def cmd_load(args):
+    if len(args) != 2:
+        error("usage: load <index file> <csv file>")
+    index_path, csv_path = args
+    f, header = open_index(index_path)
+    with f:
+        for n, key, value in read_csv_pairs(csv_path):
+            if not insert_pair(f, header, key, value):
+                print("Warning: line %d of '%s': key %d is already in the index"
+                      % (n, csv_path, key), file=sys.stderr)
+
+
+def cmd_print(args):
+    if len(args) != 1:
+        error("usage: print <index file>")
+    f, header = open_index(args[0])
+    with f:
+        for key, value in walk_pairs(f, header.root_id):
+            print("%d,%d" % (key, value))
+
+
+def cmd_extract(args):
+    if len(args) != 2:
+        error("usage: extract <index file> <output file>")
+    index_path, output_path = args
+    f, header = open_index(index_path)
+    with f:
+        if os.path.exists(output_path):
+            error("file '%s' already exists" % output_path)
+        try:
+            with open(output_path, "x", encoding="utf-8") as output:
+                for key, value in walk_pairs(f, header.root_id):
+                    print("%d,%d" % (key, value), file=output)
+        except FileExistsError:
+            error("file '%s' already exists" % output_path)
+
+
 COMMANDS = {
     "create": cmd_create,
     "insert": cmd_insert,
     "search": cmd_search,
+    "load": cmd_load,
+    "print": cmd_print,
+    "extract": cmd_extract,
 }
 
 

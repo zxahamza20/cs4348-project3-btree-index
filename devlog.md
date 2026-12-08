@@ -228,7 +228,7 @@ My plan for this session is to write walk_pairs, read_csv_pairs, the three new c
 
 The goal is that print equals the sorted input, extract writes the same pairs, extracting and loading into a new index gives the same data back, a bad csv does not change the index, and every bad input gives an error and exit code 1.
 
-# 12-07-2026 HH:MM
+# 12-08-2026 12:28am
 Coding Session starts:
 The code I am doing for this session is the traversal, the csv reader, the three commands and the error net in main(), all in project3.py. The same explanations are written as comments above each part of the code.
 
@@ -239,3 +239,15 @@ The code I am doing for this session is the traversal, the csv reader, the three
 - A leaf has no children, so all its keys are yielded at once and it is not pushed back.
 
 - It is a generator, so nothing holds all the pairs: print writes one line at a time and extract writes one line at a time. An empty tree (root id 0) yields nothing, so print on an empty index prints nothing and is not an error.
+
+- read_csv_pairs() reads and checks the whole csv before load changes the index, so a bad line 900 cannot leave lines 1 to 899 already inserted. The pairs are plain numbers in a list and not nodes, so this does not touch the 3-node limit.
+
+- Blank lines are skipped, and spaces around the numbers and a Windows line ending are accepted. Anything that is not exactly two unsigned integers separated by a comma is an error that names the line number and the file. A csv that is not valid text gives its own error and not a decoding traceback.
+
+- cmd_load opens the index once and reuses the same header for every insert, because insert_pair keeps the header in step with the file. The index is checked before the csv, which is the order the spec lists the errors in.
+
+- In load, a duplicate key is skipped with a warning on stderr and the rest of the lines still go in. The spec says each line is inserted as with the insert command, and that command refuses duplicates, so skipping the line is the closest match without throwing away the other lines.
+
+- cmd_print writes key,value per line, the same shape as search, and extract writes the same lines, so the three commands can be compared directly.
+
+- cmd_extract checks the index first, so a bad index never leaves an empty output file. The output file is opened with mode "x", which only creates a new file and fails if one exists, so an existing file can never be modified, even if it appears between the check and the open. The exists check above it only gives a clearer message.
