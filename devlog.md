@@ -251,3 +251,9 @@ The code I am doing for this session is the traversal, the csv reader, the three
 - cmd_print writes key,value per line, the same shape as search, and extract writes the same lines, so the three commands can be compared directly.
 
 - cmd_extract checks the index first, so a bad index never leaves an empty output file. The output file is opened with mode "x", which only creates a new file and fails if one exists, so an existing file can never be modified, even if it appears between the check and the open. The exists check above it only gives a clearer message.
+
+- main() catches OSError (a folder that does not exist, no permission, a path that is a directory) and prints the same "Error: ..." line with exit code 1, so the user never sees a traceback. The errors I check myself stay in their own functions where they can say exactly what was wrong, and this is the net for everything else.
+
+- BrokenPipeError is a special case in main(). With "print index | head" the reader closes the pipe early, which is not a mistake, so it exits quietly. stdout is pointed at /dev/null first, because Python would print another error when it flushes at exit.
+
+The concepts I was aware of here are in-order traversal without recursion, using an explicit stack of ids instead of the call stack, generators for streaming data, validating all input before changing anything, and creating a file only if it does not exist.

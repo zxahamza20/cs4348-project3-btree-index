@@ -402,7 +402,14 @@ def main():
     command = sys.argv[1]
     if command not in COMMANDS:
         error("unknown command '%s'" % command)
-    COMMANDS[command](sys.argv[2:])
+    try:
+        COMMANDS[command](sys.argv[2:])
+        sys.stdout.flush()
+    except BrokenPipeError:
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), sys.stdout.fileno())
+    except OSError as exc:
+        error(str(exc))
 
 
 if __name__ == "__main__":
