@@ -266,6 +266,27 @@ def insert_pair(f, header, key, value):
     return True
 
 
+def walk_pairs(f, root_id):
+    if root_id == 0:
+        return
+
+    stack = [(root_id, 0)]
+    while stack:
+        block_id, i = stack.pop()
+        node = read_node(f, block_id)
+        if node.is_leaf():
+            for j in range(node.num_keys):
+                yield node.keys[j], node.values[j]
+            del node
+            continue
+        if i > 0 and i - 1 < node.num_keys:
+            yield node.keys[i - 1], node.values[i - 1]
+        if i <= node.num_keys:
+            stack.append((block_id, i + 1))
+            stack.append((node.children[i], 0))
+        del node
+
+
 # ---------- commands ----------
 
 def cmd_create(args):

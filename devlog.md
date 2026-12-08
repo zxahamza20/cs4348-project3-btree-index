@@ -231,3 +231,11 @@ The goal is that print equals the sorted input, extract writes the same pairs, e
 # 12-07-2026 HH:MM
 Coding Session starts:
 The code I am doing for this session is the traversal, the csv reader, the three commands and the error net in main(), all in project3.py. The same explanations are written as comments above each part of the code.
+
+- walk_pairs() yields every pair in sorted order. A recursive walk would keep one node per level loaded, and the tree can be 4 or more levels tall, so it would break the 3-node limit. Instead I keep a stack of plain block ids and read each node again when I come back to it. It costs a few extra reads, but it holds one node at a time.
+
+- A stack entry (block_id, i) means "children 0 to i-1 of this node are finished". When it is popped, key i-1 comes next in order, because it sits between child i-1 and child i. Then child i is visited, and the entry is pushed back as (block_id, i+1) so the walk comes back to it. A node with n keys has n+1 children, so key i-1 only exists while i-1 < n. That "< n" check was the one subtle spot, because the last child has no key after it.
+
+- A leaf has no children, so all its keys are yielded at once and it is not pushed back.
+
+- It is a generator, so nothing holds all the pairs: print writes one line at a time and extract writes one line at a time. An empty tree (root id 0) yields nothing, so print on an empty index prints nothing and is not an error.
