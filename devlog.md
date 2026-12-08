@@ -227,3 +227,7 @@ For the error handling, I want every mistake to end in one "Error: ..." line and
 My plan for this session is to write walk_pairs, read_csv_pairs, the three new commands, and the error handling in main.
 
 The goal is that print equals the sorted input, extract writes the same pairs, extracting and loading into a new index gives the same data back, a bad csv does not change the index, and every bad input gives an error and exit code 1.
+
+# 12-07-2026 HH:MM
+Coding Session starts:
+The code I am doing for this session is the traversal, the csv reader, the three commands and the error net in main(), all in project3.py. The same explanations are written as comments above each part of the code.
