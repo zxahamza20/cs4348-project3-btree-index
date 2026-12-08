@@ -196,7 +196,7 @@ The concepts I was aware of here are proactive (top-down) splitting, why the tre
 End entry:
 Splitting works. First I tested it with real commands, one process per insert:
 python3 project3.py create cli.idx
-for k in $(seq 1 19); do python3 project3.py insert cli.idx $k $((k*10)); done
+for k in seq 1 19; do python3 project3.py insert cli.idx k ((k*10)); done
 python3 project3.py insert cli.idx 20 200
 
 Before the 20th insert the file was 1024 bytes (header and one node), and after it was 2048 bytes (the header and three nodes). The header showed root id 2 and next block id 4. I read the three blocks back: block 1 had keys 1 to 9 and parent 2, block 2 was the new root with the single key 10 and children [1, 3], and block 3 had keys 11 to 20 and parent 2. This is exactly what I expected: the full root split before the insert, key 10 (the middle) went up, and the new key 20 went into the right half. Searching for 1, 10, 11 and 20 gave the right pairs. A duplicate insert of key 10 gave an error and the md5sum of the file was the same before and after. I then added keys 21 to 60, one process per key, and the file had 7 blocks: the root had 5 keys (10, 20, 30, 40, 50) with 6 children, and every leaf had a parent pointing to block 2.
@@ -209,3 +209,21 @@ What this shows about the B-tree is that the tree stays balanced without ever be
 
 Next session:
 I will add print, load and extract, plus the rest of the error handling. The tricky part is the in-order traversal. A normal recursive traversal keeps every ancestor loaded, which breaks the 3-node limit, so I will keep a stack of block ids and re-read a node when I come back to it. For load I need to decide what to do with bad lines in the CSV, and extract must refuse to overwrite an existing file.
+
+# 12-07-2026 11:56pm
+Session 4:
+Start Entry:
+Thoughts since last session in ():
+(Session 3 finished the tree: insert now splits full nodes on the way down, and a checker confirmed that the tree stays valid and that the program never holds more than 3 nodes. What is left is everything that reads the whole tree or reads from outside: print, load and extract, and the remaining error handling.)
+
+Print and extract both need every pair in key order, and that is an in-order traversal. The textbook version is recursive: walk the first child, then visit the first key, then the next child, and so on. The problem is that a recursive walk keeps one node loaded per level of the tree while it is going down, and my tree can be 4 levels or more, so it would break the 3-node limit. So I plan to keep a stack of block ids, which are only numbers, and read a node again when I come back to it. It costs a few extra reads but it holds one node at a time. Because print and extract both need the same order, I want it written once as a generator that hands out pairs one by one, so neither command has to build a list of everything.
+
+Load reads a csv file and inserts each line like the insert command. The question is what to do with a bad line. If load inserts as it reads and line 900 is bad, the first 899 are already in the index and the user has a half-loaded file. So I plan to read and check the whole csv first and only start inserting if every line is fine. Duplicates are a different case, since insert refuses them. I decided that load will skip a duplicate line with a warning and keep going, instead of stopping the whole load.
+
+Extract has one special rule: if the output file exists, it must fail without touching it. I want to check the index first so a bad index does not leave an empty output file behind.
+
+For the error handling, I want every mistake to end in one "Error: ..." line and exit code 1, with no Python traceback. The checks I know about (bad numbers, missing files, wrong argument counts) are already in place for create, insert and search, so I need them for load, print and extract too. For the ones I did not think of, like a folder that does not exist, I want one catch-all in main.
+
+My plan for this session is to write walk_pairs, read_csv_pairs, the three new commands, and the error handling in main.
+
+The goal is that print equals the sorted input, extract writes the same pairs, extracting and loading into a new index gives the same data back, a bad csv does not change the index, and every bad input gives an error and exit code 1.
