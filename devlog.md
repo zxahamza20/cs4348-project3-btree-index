@@ -298,3 +298,33 @@ I also want to look for things that could fail on a different computer. The grad
 My plan for this session is to write test_project3.py, fix anything it finds, add a usage comment to the top of project3.py, write the README and .gitignore, and make sure git status is clean and the zip has the .git folder.
 
 The goal is that one command runs all the tests and they pass, and the repository has the source, the tests, the README and the devlog all tracked.
+
+# 12-09-2026 1:20am
+Coding Session starts:
+The code I am doing for this session is test_project3.py, plus two small changes to project3.py (a usage comment at the top and a fix in parse_uint). The same explanations are written as comments above each part of the test code.
+
+- check() counts passes and failures and does not stop at the first failure. In the earlier projects I found problems one at a time by reading output, and this way one run lists everything that is wrong, with a label that says what failed.
+
+- run() starts the real program as its own process and returns the exit code, stdout and stderr. Testing through the command line means each run starts with nothing in memory and has to find everything in the file, which is how a user and the grader will use it.
+
+- md5() is how I check that a file must remain unmodified. A checksum before and after is stronger than only checking that an error message was printed.
+
+- The node counter wraps Node.__init__ and adds a __del__ in the test program only, so the count goes up when a node is created and down when Python frees it. It is exact because Python frees an object as soon as nothing refers to it. It measures peak nodes alive during insert, print and search, and it is the thing that showed me the del lines in insert_pair are needed.
+
+- validate_tree() walks the whole file and checks every B-tree rule: keys sorted and unique, keys inside the range their parent allows, all leaves at the same depth, every node except the root holds 9 to 19 keys, unused slots are zero, child pointers match the key count, parent fields are right, every block is reachable exactly once, and the file size matches the header. The node peak is always taken before it runs, because it is test code and holds many nodes.
+
+- test_basic_commands covers the rules that are easy to get wrong: create refuses an existing file, a text file or an empty file or a folder is rejected by every command, numbers must be unsigned (it tries -5, 1.5, an empty string, " 7", 1_000, 0x10 and 2^64), and every mistake is one Error line with exit code 1 and no traceback.
+
+- test_first_split pins down the exact layout after the 20th insert: key 10 in a new root at block 2, keys 1 to 9 in block 1, keys 11 to 20 in the new block 3, parents set, and the header at root 2 and next block 4. It is the one test that would catch an off-by-one in the median or the child pointers.
+
+- test_big_trees builds trees of 2000 to 3000 keys in the same process, in ascending, descending, random and huge-key order. Ascending order only splits the right edge of the tree, descending only the left, and random splits everywhere, so together they go through every path in split_child. The random sets use a fixed seed so a failure can be repeated.
+
+- test_load_print_extract uses a csv with a blank line, spaces and a Windows line ending, and checks that print is sorted, extract matches print, extract refuses to overwrite, and extract then load then extract gives an identical file. Seven kinds of bad csv (including a bad last line and invalid bytes) must each fail and leave the index checksum unchanged, and duplicate lines must be skipped while the others still go in.
+
+- test_big_load loads 3000 random pairs from a csv with the real command and compares print and extract with the csv sorted by key. That is the check I would do by eye on a small input, at a size where the tree has three levels.
+
+- In project3.py, parse_uint no longer uses str.isascii(), which only exists in Python 3.7 and later. It now checks that every character is one of 0 to 9, which works on any Python 3 and also rejects the digits from other scripts that isdigit() accepts.
+
+- The usage comment at the top of project3.py lists the six commands and says the program never holds more than 3 nodes, so someone opening the file sees what it does first.
+
+The concepts I was aware of here are testing against the rules of a data structure and not only the output, counting live objects to check a memory limit, checksums to prove a file was not touched, and mutation testing: breaking the code on purpose to see if the tests notice.
