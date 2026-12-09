@@ -282,3 +282,19 @@ What this shows about the B-tree is that the sorted order comes for free from th
 
 Next session:
 This will be the last one. I will run the grader's testing.sh against the reference implementation, load big random sets and compare print with the sorted input, write the README (how to run it, the commands, the file format, and the 3-node limit), and get git status clean. I also want to double check the places where the spec is silent (what print and search print, and what a duplicate does) against what the reference does.
+
+# 12-09-2026 12:28am
+Session 5:
+Start Entry:
+Thoughts since last session in ():
+(All six commands work now, and the tree has been checked in bigger and bigger tests. What is left is the part my Project 2 devlog said I should have done earlier, which is a proper test file, and then the README, the cleanup and getting the repository ready to hand in. I have nothing to compare my output against. That means I have to be more careful about what the spec leaves open.)
+
+Going back over the spec, three things are my own decisions and not rules, what print and search output look like (I use key,value, the same as the csv that extract writes), what happens to a duplicate key (refused with an error, nothing changes), and what load does with a duplicate line (skip it with a warning). I also want to look at the error handling again with the rubric in mind, which says the program should handle any errors in user input.
+
+For the testing I want one script that anyone can run with one command and that runs the real program the way a user would. The checks I want are the ones that could actually catch a bug in the B-tree, so not just "the output looks right". I plan to check every rule of a B-tree on the whole file, count the nodes alive at once to prove the 3-node limit, and check the exact bytes after the first split. Then I want to break my own code on purpose to see if the tests notice.
+
+I also want to look for things that could fail on a different computer. The grader may not have the same Python version as mine, so I will check that I am not using anything new.
+
+My plan for this session is to write test_project3.py, fix anything it finds, add a usage comment to the top of project3.py, write the README and .gitignore, and make sure git status is clean and the zip has the .git folder.
+
+The goal is that one command runs all the tests and they pass, and the repository has the source, the tests, the README and the devlog all tracked.
