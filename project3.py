@@ -1,7 +1,16 @@
 #!/usr/bin/env python3
 # CS 4348 Project 3 - B-tree index file manager
-
-# modularization coming in session 5
+#
+# usage: project3.py <command> [arguments]
+#   create  <index file>               make a new, empty index file
+#   insert  <index file> <key> <value> add one pair
+#   search  <index file> <key>         print key,value, or an error if it is not there
+#   load    <index file> <csv file>    insert every "key,value" line of a csv file
+#   print   <index file>               print every pair, in key order
+#   extract <index file> <csv file>    write every pair to a new csv file
+#
+# The index is a B-tree (minimal degree 10) stored in 512-byte blocks. It is read and
+# written one node at a time and never has more than 3 nodes in memory.
 
 import os
 import sys
@@ -130,11 +139,12 @@ def open_index(path):
 # ---------- argument checking ----------
 
 def parse_uint(text, what):
-    # the spec wants unsigned integers, so only plain digits that fit in 8 bytes
-    digits = text.lstrip("0") or "0"
-    if not (text.isascii() and text.isdigit()) or len(digits) > 20 or int(digits) >= 2 ** 64:
+    # the spec wants unsigned integers, so only plain digits that fit in 8 bytes.
+    # I check the characters myself because int() also accepts "-5", " 7" and "1_000", and
+    # str.isdigit() accepts digits from other scripts.
+    if text == "" or any(c not in "0123456789" for c in text) or int(text) >= 2 ** 64:
         error("%s '%s' is not an unsigned integer" % (what, text))
-    return int(digits)
+    return int(text)
 
 
 # ---------- search ----------
