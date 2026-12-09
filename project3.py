@@ -18,8 +18,12 @@ import sys
 BLOCK_SIZE = 512
 MAGIC = b"4348PRJ3"
 MIN_DEGREE = 10
-MAX_KEYS = 2 * MIN_DEGREE - 1      # 19 key/value pairs per node
-MAX_CHILDREN = 2 * MIN_DEGREE      # 20 child pointers per node
+
+# 19 key/value pairs per node
+MAX_KEYS = 2 * MIN_DEGREE - 1
+
+# 20 child pointers per node
+MAX_CHILDREN = 2 * MIN_DEGREE
 
 
 # ---------- 8-byte big-endian helpers ----------
@@ -41,8 +45,12 @@ def error(msg):
 
 class Header:
     def __init__(self, root_id=0, next_block_id=1):
-        self.root_id = root_id              # 0 means the tree is empty
-        self.next_block_id = next_block_id  # where the next new node goes
+
+        # 0 means the tree is empty
+        self.root_id = root_id
+
+        # where the next new node goes
+        self.next_block_id = next_block_id
 
     def pack(self):
         data = MAGIC + to_bytes(self.root_id) + to_bytes(self.next_block_id)
@@ -60,11 +68,15 @@ class Header:
 class Node:
     def __init__(self, block_id, parent_id=0):
         self.block_id = block_id
-        self.parent_id = parent_id          # 0 means this node is the root
+
+        # 0 means this node is the root
+        self.parent_id = parent_id
         self.num_keys = 0
         self.keys = [0] * MAX_KEYS
         self.values = [0] * MAX_KEYS
-        self.children = [0] * MAX_CHILDREN  # 0 means no child
+
+        # 0 means no child
+        self.children = [0] * MAX_CHILDREN
 
     def is_leaf(self):
         # block 0 is the header, so a real child is never block 0
@@ -160,7 +172,9 @@ def search(f, root_id, key):
             i += 1
         if i < node.num_keys and node.keys[i] == key:
             return node.values[i]
-        block_id = node.children[i]    # 0 for a leaf, which ends the loop
+
+        # 0 for a leaf, which ends the loop
+        block_id = node.children[i]
     return None
 
 
